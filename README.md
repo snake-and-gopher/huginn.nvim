@@ -135,6 +135,13 @@ The command-generation layer is isolated in `lua/huginn/testing.lua`. `lua/hugin
 
 ## AI
 
+### OpenCode
+
+Install the [OpenCode CLI](https://opencode.ai/docs/) and make sure `opencode` is on your `PATH`.
+Use `:HuginnOpenCode` or `<leader>ao` to start OpenCode in a Neovim terminal split at the project root. OpenCode uses its own configuration and sign-in. Huginn registers the command and shortcut when `ai.enabled` is true.
+
+### CodeCompanion
+
 AI integration is provider-oriented. Huginn supports the built-in `openai` provider and custom `openai_compatible` providers. Custom providers currently use OIDC Authorization Code + PKCE for desktop authentication.
 
 Set `ai.enabled: false` to disable CodeCompanion, AI keymaps and Huginn AI commands entirely.

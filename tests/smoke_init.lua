@@ -90,6 +90,7 @@ assert_true(type(codecompanion.enabled) == "function", "CodeCompanion uses a run
 assert_equal(codecompanion.enabled(), false, "CodeCompanion is disabled by project configuration")
 
 assert_equal(vim.fn.exists(":HuginnAIAuth"), 0, "AI commands are disabled")
+assert_equal(vim.fn.exists(":HuginnOpenCode"), 0, "OpenCode is disabled with AI")
 require("huginn.config").get().ai.enabled = true
 assert_equal(codecompanion.enabled(), true, "CodeCompanion honors enabled AI")
 print("Huginn plugin initialization smoke test: OK")

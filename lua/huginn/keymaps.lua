@@ -96,6 +96,11 @@ function M.setup()
     return
   end
 
+  create_user_command("HuginnOpenCode", require("huginn.opencode").open, {
+    desc = "Open OpenCode in the project",
+  })
+  vim.keymap.set("n", "<leader>ao", "<cmd>HuginnOpenCode<cr>", { desc = "Open OpenCode" })
+
   vim.keymap.set("n", "<leader>aa", "<cmd>CodeCompanionActions<cr>", { desc = "AI actions" })
   vim.keymap.set("v", "<leader>ac", "<cmd>CodeCompanionChat<cr>", { desc = "AI chat" })
 
