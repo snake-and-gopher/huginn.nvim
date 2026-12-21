@@ -13,6 +13,7 @@ local function start(command, name)
   local task = require("overseer").new_task({
     name = name,
     cmd = command,
+    cwd = config.get()._project_root,
   })
   task:start()
 end

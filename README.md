@@ -89,7 +89,18 @@ ai:
 
 The schema is available at `config/schema.json` and is associated with `.sdet.yaml` through yaml-language-server.
 
-Configuration files are validated before they are merged. Unknown keys and invalid value types are rejected with an error notification; the invalid layer is ignored rather than partially applied.
+Configuration files are validated before they are merged. Unknown keys and invalid value types are rejected with an error notification; Huginn skips the invalid layer. An explicit AI opt-out or unsupported selected provider type still disables AI.
+
+## Project search
+
+Huginn loads Telescope when you first use a search shortcut or run `:Telescope`.
+
+| Shortcut | Action |
+| --- | --- |
+| `<leader>ff` | Find files by name |
+| `<leader>fg` | Search text inside files |
+
+The shortcuts search from the project root, even when the current file is in a subdirectory. Install [ripgrep](https://github.com/BurntSushi/ripgrep) and make sure `rg` is on your `PATH` to use text search.
 
 ## Testing
 
@@ -123,6 +134,13 @@ The `<leader>` mappings remain available regardless of the Notepad++ preset.
 The command-generation layer is isolated in `lua/huginn/testing.lua`. `lua/huginn/overseer.lua` delegates execution to Overseer, while `lua/huginn/framework/` owns framework adapter registration and optional Neotest integration. Huginn no longer implements its own generic terminal/task runner.
 
 ## AI
+
+### OpenCode
+
+Install the [OpenCode CLI](https://opencode.ai/docs/) and make sure `opencode` is on your `PATH`.
+Use `:HuginnOpenCode` or `<leader>ao` to start OpenCode in a Neovim terminal split at the project root. OpenCode uses its own configuration and sign-in. Huginn registers the command and shortcut when `ai.enabled` is true.
+
+### CodeCompanion
 
 AI integration is provider-oriented. Huginn supports the built-in `openai` provider and custom `openai_compatible` providers. Custom providers currently use OIDC Authorization Code + PKCE for desktop authentication.
 
@@ -198,28 +216,26 @@ Huginn is installed as a Neovim plugin and uses [lazy.nvim](https://github.com/f
 
 ### Install with lazy.nvim
 
-Add Huginn to your lazy.nvim plugin specification:
+For a standalone installation, clone Huginn into an unused Neovim configuration directory and start it with a separate application name.
 
-```lua
-{
-  "snake-and-gopher/huginn.nvim",
-}
+```sh
+git clone https://github.com/snake-and-gopher/huginn.nvim.git "${XDG_CONFIG_HOME:-$HOME/.config}/huginn"
+NVIM_APPNAME=huginn nvim
 ```
 
-On the first startup, Huginn installs lazy.nvim into Neovim's data directory when it is missing and then loads its dependencies.
+The bundled `init.lua` calls `require("huginn").setup()` and bootstraps lazy.nvim. Huginn loads yaml.nvim before evaluating project settings.
 
-You can also explicitly configure the plugin:
+If you already use lazy.nvim, clone Huginn as above and add its specs to your existing setup call. Keep the local directory in the spec so lazy.nvim retains Huginn on the runtime path.
 
 ```lua
-{
-  "snake-and-gopher/huginn.nvim",
-  config = function()
-    require("huginn").setup()
-  end,
-}
+local huginn = vim.fn.stdpath("config") .. "/../huginn"
+vim.opt.rtp:prepend(huginn)
+require("lazy").setup({
+  { dir = huginn, lazy = false },
+  require("huginn").specs(),
+  -- Your other plugins
+})
 ```
-
-If your Neovim configuration already calls `require("huginn").setup()`, do not call it a second time. The setup function is idempotent.
 
 ### Project tasks with Overseer
 
@@ -267,20 +283,11 @@ Authentication is performed through the browser using Authorization Code + PKCE.
 
 Restart Neovim and open a project containing `.sdet.yaml`. Check that the configuration loads without an error, then use the Huginn test keymaps or commands described above. For AI-enabled configurations, `:HuginnAIStatus` can be used to verify authentication status.
 
-With lazy.nvim:
-
-```lua
-{
-  "snake-and-gopher/huginn.nvim",
-  dependencies = {
-    "folke/lazy.nvim",
-  },
-}
-```
-
-Huginn bootstraps `lazy.nvim` automatically when it is not already installed. It requires Neovim 0.11+.
-
 For a project, copy the bundled `config/default.yaml` to `.sdet.yaml` and adapt it to the project's test workflow. Keep machine-specific settings in the user-local `huginn.local.yaml`.
+
+### Run the smoke tests
+
+From the checkout, run `YAML_NVIM_PATH=/path/to/yaml.nvim bash tests/run.sh` with Neovim 0.11+, Python and OpenSSL installed. The runner isolates configuration and credentials in temporary directories. OIDC responses are simulated locally.
 
 ## Project status
 

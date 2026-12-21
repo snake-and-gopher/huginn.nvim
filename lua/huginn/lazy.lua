@@ -1,32 +1,36 @@
 local config = require("huginn.config")
 local framework = require("huginn.framework")
-local usage = require("huginn.ai.usage")
-
-local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
-
-if not vim.uv.fs_stat(lazypath) then
-  local out = vim.fn.system({
-    "git", "clone", "--filter=blob:none",
-    "--branch=stable",
-    "https://github.com/folke/lazy.nvim.git",
-    lazypath,
-  })
-  if vim.v.shell_error ~= 0 then
-    error("Failed to clone lazy.nvim:\n" .. out)
-  end
-end
-
-vim.opt.rtp:prepend(lazypath)
 
 local cfg = config.get()
 local neotest_dependencies = {
+  "nvim-neotest/nvim-nio",
   "nvim-lua/plenary.nvim",
   "nvim-treesitter/nvim-treesitter",
 }
 vim.list_extend(neotest_dependencies, framework.neotest_plugins())
 vim.list_extend(neotest_dependencies, framework.neotest_debug_plugins())
 
-require("lazy").setup({
+local function project_search(picker)
+  return function()
+    local root = vim.fs.root(0, { ".sdet.yaml", "pyproject.toml", ".git" })
+      or cfg._project_root
+      or vim.fn.getcwd()
+    require("telescope.builtin")[picker]({ cwd = root })
+  end
+end
+
+return {
+  {
+    "nvim-telescope/telescope.nvim",
+    tag = "0.1.8",
+    dependencies = { "nvim-lua/plenary.nvim" },
+    cmd = "Telescope",
+    keys = {
+      { "<leader>ff", project_search("find_files"), desc = "Find project files" },
+      { "<leader>fg", project_search("live_grep"), desc = "Search project text" },
+    },
+    opts = {},
+  },
   {
     "stevearc/overseer.nvim",
     lazy = false,
@@ -113,6 +117,8 @@ require("lazy").setup({
   },
   {
     "olimorris/codecompanion.nvim",
+    -- CodeCompanion 20 requires Neovim 0.12.
+    version = vim.fn.has("nvim-0.12") == 0 and "^19.0.0" or nil,
     enabled = function()
       return config.get().ai.enabled
     end,
@@ -159,10 +165,4 @@ require("lazy").setup({
       }
     end,
   },
-}, {
-  checker = { enabled = true },
-})
-
-if config.get().ai.enabled then
-  usage.setup()
-end
+}

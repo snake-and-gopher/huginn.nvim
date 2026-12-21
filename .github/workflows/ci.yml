@@ -39,11 +39,4 @@ jobs:
         run: git clone --depth 1 https://github.com/jedi-knights/yaml.nvim.git /tmp/yaml.nvim
 
       - name: Run smoke tests
-        run: |
-          nvim --headless -u NONE \
-            --cmd "set rtp^=$PWD" \
-            --cmd "set rtp^=/tmp/yaml.nvim" \
-            -c "luafile tests/smoke_config.lua" \
-            -c "luafile tests/smoke_init.lua" \
-            -c "luafile tests/smoke_auth.lua" \
-            -c "qa!"
+        run: YAML_NVIM_PATH=/tmp/yaml.nvim bash tests/run.sh
