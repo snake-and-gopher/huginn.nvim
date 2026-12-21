@@ -31,7 +31,7 @@ function M.build_command(args)
   local options = cfg.testing.frameworks[cfg.testing.framework] or {}
   local command = command_prefix(cfg.python.package_manager)
   local ok, framework_command = pcall(adapter.build_command, options, args)
-  if not ok or type(framework_command) ~= "table" or not vim.tbl_islist(framework_command) then
+  if not ok or type(framework_command) ~= "table" or not vim.islist(framework_command) then
     vim.notify(
       ("Huginn: framework '%s' returned an invalid test command"):format(cfg.testing.framework),
       vim.log.levels.ERROR

@@ -1,3 +1,4 @@
+vim.env.XDG_DATA_HOME = vim.fn.tempname()
 local function assert_equal(actual, expected, message)
   assert(actual == expected, ("%s: expected %s, got %s"):format(message, tostring(expected), tostring(actual)))
 end
@@ -16,7 +17,12 @@ file:write(vim.json.encode({
 file:close()
 
 local auth = require("huginn.ai.auth")
+local write = vim.uv.fs_write
+vim.uv.fs_write = function(fd, content, offset)
+  return write(fd, content:sub(1, 7), offset)
+end
 assert_equal(auth.logout("target"), true, "credential logout succeeds")
+vim.uv.fs_write = write
 
 assert_equal(vim.fn.getfperm(data_dir), "rwx------", "credential directory permissions")
 assert_equal(vim.fn.getfperm(credentials_path), "rw-------", "credential file permissions")

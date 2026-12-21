@@ -6,7 +6,7 @@ local function storage_path()
     vim.notify("Huginn: failed to create credential storage directory", vim.log.levels.ERROR)
     return nil
   end
-  if vim.fn.setfperm(dir, "rwx------") ~= 0 then
+  if vim.fn.setfperm(dir, "rwx------") ~= 1 then
     vim.notify("Huginn: failed to set credential storage directory permissions", vim.log.levels.ERROR)
     return nil
   end
@@ -18,10 +18,10 @@ local function read_all()
   if not path then
     return nil
   end
-  local stat, stat_err = vim.uv.fs_stat(path)
+  local stat, stat_err, stat_code = vim.uv.fs_stat(path)
   if not stat then
-    if stat_err == "ENOENT" then
-      return {}
+    if stat_code == "ENOENT" then
+      return vim.empty_dict()
     end
     vim.notify(
       "Huginn: failed to access credential storage: " .. (stat_err or "unknown error"),
@@ -48,7 +48,7 @@ local function read_all()
     return nil
   end
   local ok, data = pcall(vim.json.decode, content)
-  if not ok or type(data) ~= "table" or vim.tbl_islist(data) then
+  if not ok or type(data) ~= "table" or vim.islist(data) then
     vim.notify("Huginn: credential storage contains invalid JSON", vim.log.levels.ERROR)
     return nil
   end
@@ -66,7 +66,7 @@ local function write_all(data)
   write_sequence = write_sequence + 1
   local temp_path = ("%s.tmp.%d.%d"):format(path, vim.fn.getpid(), write_sequence)
 
-  local fd, err = vim.uv.fs_open(temp_path, "w", 384)
+  local fd, err = vim.uv.fs_open(temp_path, "wx", 384)
   if not fd then
     vim.notify("Huginn: failed to open temporary credential storage: " .. err, vim.log.levels.ERROR)
     return false
@@ -74,7 +74,7 @@ local function write_all(data)
 
   local offset = 0
   while offset < #content do
-    local written, write_err = vim.uv.fs_write(fd, content, offset)
+    local written, write_err = vim.uv.fs_write(fd, content:sub(offset + 1), offset)
     if not written or written == 0 then
       vim.uv.fs_close(fd)
       pcall(os.remove, temp_path)
@@ -107,7 +107,7 @@ function M.get(provider)
     return nil
   end
   local credentials = data[provider]
-  if type(credentials) ~= "table" or vim.tbl_islist(credentials) then
+  if type(credentials) ~= "table" or vim.islist(credentials) then
     return nil
   end
   if type(credentials.access_token) ~= "string" or credentials.access_token == "" then
@@ -178,18 +178,18 @@ local function pkce_challenge(verifier)
 end
 
 local function run_curl(args, callback)
-  local ok, process = pcall(vim.system, args, { text = true }, function(result)
+  local ok, process = pcall(vim.system, args, { text = true }, vim.schedule_wrap(function(result)
     if result.code ~= 0 then
       callback(nil, result.stderr ~= "" and result.stderr or "request failed")
       return
     end
     local ok, data = pcall(vim.json.decode, result.stdout)
-    if not ok or type(data) ~= "table" or vim.tbl_islist(data) then
+    if not ok or type(data) ~= "table" or vim.islist(data) then
       callback(nil, "invalid JSON object response")
       return
     end
     callback(data)
-  end)
+  end))
   if not ok then
     callback(nil, tostring(process))
   end
@@ -376,7 +376,7 @@ while True:
 
     local server_ok, server_or_error = pcall(vim.system, { python, "-u", "-c", script, state }, {
       text = true,
-      stdout = function(_, data)
+      stdout = vim.schedule_wrap(function(_, data)
         if not data then return end
         stdout = stdout .. data
 
@@ -422,20 +422,19 @@ while True:
             end
           end
         end
-      end,
-      on_exit = function(result)
-        server_finished = true
-        if result.code ~= 0 and result.signal ~= 15 then
-          vim.notify(
-            ("Huginn: OIDC callback server exited unexpectedly (code %d, signal %d)"):format(
-              result.code,
-              result.signal
-            ),
-            vim.log.levels.ERROR
-          )
-        end
-      end,
-    })
+      end),
+    }, vim.schedule_wrap(function(result)
+      server_finished = true
+      if result.code ~= 0 and result.signal ~= 15 then
+        vim.notify(
+          ("Huginn: OIDC callback server exited unexpectedly (code %d, signal %d)"):format(
+            result.code,
+            result.signal
+          ),
+          vim.log.levels.ERROR
+        )
+      end
+    end))
     if not server_ok then
       vim.notify("Huginn: failed to start OIDC callback server: " .. tostring(server_or_error), vim.log.levels.ERROR)
       return

@@ -45,7 +45,7 @@ M.options = vim.deepcopy(M.defaults)
 
 local function merge(dst, src)
   for key, value in pairs(src or {}) do
-    if type(value) == "table" and type(dst[key]) == "table" then
+    if type(value) == "table" and type(dst[key]) == "table" and not vim.islist(value) then
       merge(dst[key], value)
     else
       dst[key] = value
@@ -68,7 +68,7 @@ local function validate_string(value, path, allow_empty)
 end
 
 local function validate_string_list(value, path)
-  if type(value) ~= "table" or not vim.tbl_islist(value) then
+  if type(value) ~= "table" or not vim.islist(value) then
     return false, ("%s must be an array"):format(path)
   end
   for index, item in ipairs(value) do
@@ -79,7 +79,7 @@ local function validate_string_list(value, path)
 end
 
 local function validate_profiles(value)
-  if type(value) ~= "table" or vim.tbl_islist(value) then
+  if type(value) ~= "table" or vim.islist(value) then
     return false, "testing.profiles must be an object"
   end
   for name, profile in pairs(value) do
@@ -91,7 +91,7 @@ local function validate_profiles(value)
 end
 
 local function validate_keymaps(value)
-  if type(value) ~= "table" or vim.tbl_islist(value) then
+  if type(value) ~= "table" or vim.islist(value) then
     return false, "keymaps must be an object"
   end
   local allowed = {
@@ -118,11 +118,11 @@ local function validate_keymaps(value)
 end
 
 local function validate_frameworks(value)
-  if type(value) ~= "table" or vim.tbl_islist(value) then
+  if type(value) ~= "table" or vim.islist(value) then
     return false, "testing.frameworks must be an object"
   end
   for name, options in pairs(value) do
-    if type(name) ~= "string" or name == "" or type(options) ~= "table" or vim.tbl_islist(options) then
+    if type(name) ~= "string" or name == "" or type(options) ~= "table" or vim.islist(options) then
       return false, "testing.frameworks must contain named objects"
     end
     for key in pairs(options) do
@@ -139,7 +139,7 @@ local function validate_frameworks(value)
 end
 
 local function validate_auth(provider_name, auth)
-  if type(auth) ~= "table" or vim.tbl_islist(auth) then
+  if type(auth) ~= "table" or vim.islist(auth) then
     return false, ("ai.providers.%s.auth must be an object"):format(provider_name)
   end
   for key in pairs(auth) do
@@ -166,9 +166,9 @@ local function validate_auth(provider_name, auth)
 end
 
 local function validate_ai_providers(value)
-  if type(value) ~= "table" or vim.tbl_islist(value) then return false, "ai.providers must be an object" end
+  if type(value) ~= "table" or vim.islist(value) then return false, "ai.providers must be an object" end
   for name, provider in pairs(value) do
-    if type(name) ~= "string" or name == "" or type(provider) ~= "table" or vim.tbl_islist(provider) then
+    if type(name) ~= "string" or name == "" or type(provider) ~= "table" or vim.islist(provider) then
       return false, "ai.providers must contain named objects"
     end
     for key in pairs(provider) do
@@ -185,7 +185,7 @@ local function validate_ai_providers(value)
       ok, err = validate_string(provider.endpoint, ("ai.providers.%s.endpoint"):format(name))
       if not ok then return false, err end
     end
-    if provider.auth then
+    if provider.auth ~= nil then
       ok, err = validate_auth(name, provider.auth)
       if not ok then return false, err end
     end
@@ -194,7 +194,7 @@ local function validate_ai_providers(value)
 end
 
 local function validate_section(section, value)
-  if type(value) ~= "table" or vim.tbl_islist(value) then return false, ("%s must be an object"):format(section) end
+  if type(value) ~= "table" or vim.islist(value) then return false, ("%s must be an object"):format(section) end
   local allowed = {
     python = { package_manager = true, formatter = true, linter = true, type_checker = true },
     testing = { framework = true, frameworks = true, profiles = true },
@@ -211,7 +211,7 @@ local function validate_section(section, value)
     elseif section == "ai" and key == "enabled" then
       if type(item) ~= "boolean" then return false, "ai.enabled must be a boolean" end
     elseif section == "ai" and key == "instructions" then
-      if type(item) ~= "table" or not vim.tbl_islist(item) then return false, "ai.instructions must be an array" end
+      if type(item) ~= "table" or not vim.islist(item) then return false, "ai.instructions must be an array" end
       for index, instruction in ipairs(item) do
         local ok, err = validate_string(instruction, ("ai.instructions[%d]"):format(index))
         if not ok then return false, err end
@@ -220,7 +220,7 @@ local function validate_section(section, value)
       local ok, err = validate_ai_providers(item)
       if not ok then return false, err end
     elseif section == "ai" and key == "usage" then
-      if type(item) ~= "table" or vim.tbl_islist(item) then return false, "ai.usage must be an object" end
+      if type(item) ~= "table" or vim.islist(item) then return false, "ai.usage must be an object" end
       for usage_key, usage_value in pairs(item) do
         if usage_key ~= "budget_tokens" and usage_key ~= "cost_per_million_tokens" then
           return false, ("unknown key 'ai.usage.%s'"):format(usage_key)
@@ -238,7 +238,7 @@ local function validate_section(section, value)
 end
 
 local function validate(data)
-  if type(data) ~= "table" or vim.tbl_islist(data) then return false, "configuration root must be an object" end
+  if type(data) ~= "table" or vim.islist(data) then return false, "configuration root must be an object" end
   local allowed = { python = true, testing = true, keymaps = true, ai = true }
   for section, value in pairs(data) do
     if not allowed[section] then return false, ("unknown top-level key '%s'"):format(section) end
@@ -281,12 +281,40 @@ end
 
 local function read_yaml(path)
   if vim.fn.filereadable(path) ~= 1 then return nil end
+  -- Configuration is needed before lazy.nvim evaluates plugin predicates.
+  if not package.loaded.yaml and #vim.api.nvim_get_runtime_file("lua/yaml.lua", false) == 0 then
+    local parser = vim.fn.stdpath("data") .. "/lazy/yaml.nvim"
+    if not vim.uv.fs_stat(parser) then
+      local output = vim.fn.system({
+        "git", "clone", "--depth=1", "https://github.com/jedi-knights/yaml.nvim.git", parser,
+      })
+      if vim.v.shell_error ~= 0 then
+        error("Failed to install yaml.nvim: " .. output)
+      end
+    end
+    vim.opt.rtp:prepend(parser)
+  end
   local ok, yaml = pcall(require, "yaml")
   if not ok then notify_invalid(path, "YAML parser is unavailable"); return nil end
   local data, err = yaml.read(path)
   if not data then notify_invalid(path, err or "failed to parse YAML"); return nil end
+  -- yaml.nvim returns empty flow collections as literal strings.
+  if type(data) == "table" and type(data.ai) == "table" then
+    if data.ai.providers == "{}" then data.ai.providers = vim.empty_dict() end
+    if data.ai.instructions == "[]" then data.ai.instructions = {} end
+  end
   local valid, validation_error = validate(data)
-  if not valid then notify_invalid(path, validation_error); return nil end
+  if not valid then
+    notify_invalid(path, validation_error)
+    local ai = type(data) == "table" and data.ai
+    if type(ai) == "table" then
+      local selected = type(ai.providers) == "table" and ai.providers[ai.provider or M.options.ai.provider]
+      if ai.enabled == false or (type(selected) == "table" and selected.type ~= "openai_compatible") then
+        return { ai = { enabled = false } }
+      end
+    end
+    return nil
+  end
   return data
 end
 

@@ -23,7 +23,7 @@ testing:
     pytest:
       runner: pytest
 ai:
-  enabled: true
+  enabled: false
 ]], "\n", { plain = true }), root .. "/.sdet.yaml")
 
 -- Keep the smoke test offline: emulate lazy.nvim's setup boundary while
@@ -89,5 +89,8 @@ assert_true(codecompanion ~= nil, "CodeCompanion plugin spec is present")
 assert_true(type(codecompanion.enabled) == "function", "CodeCompanion uses a runtime enable predicate")
 assert_equal(codecompanion.enabled(), false, "CodeCompanion is disabled by project configuration")
 
+assert_equal(vim.fn.exists(":HuginnAIAuth"), 0, "AI commands are disabled")
+require("huginn.config").get().ai.enabled = true
+assert_equal(codecompanion.enabled(), true, "CodeCompanion honors enabled AI")
 print("Huginn plugin initialization smoke test: OK")
 vim.cmd("qa!")

@@ -17,6 +17,7 @@ local function write(path, content)
   file:close()
 end
 
+local template = vim.fn.readfile("config/default.yaml")
 local root = vim.fn.tempname()
 vim.fn.mkdir(root, "p")
 vim.fn.mkdir(root .. "/project", "p")
@@ -219,6 +220,42 @@ assert_equal(config.get().ai.provider, "openai", "invalid unused provider config
 assert_equal(config.get().ai.providers.unused, nil, "invalid unused provider is not merged")
 
 
+
+vim.fn.writefile(template, root .. "/project/.sdet.yaml")
+local notify = vim.notify
+vim.notify = function(message) error(message) end
+config.setup()
+vim.notify = notify
+assert_equal(type(config.get().ai.providers), "table", "default provider map")
+
+vim.env.XDG_CONFIG_HOME = root .. "/config"
+local local_dir = vim.fn.stdpath("config")
+vim.fn.mkdir(local_dir, "p")
+write(root .. "/project/.sdet.yaml", [[
+testing:
+  profiles:
+    default:
+      - tests/unit
+      - --verbose
+]])
+write(local_dir .. "/huginn.local.yaml", [[
+testing:
+  profiles:
+    default:
+      - tests/local
+]])
+vim.fn.mkdir(root .. "/project/subdir", "p")
+vim.cmd("cd " .. vim.fn.fnameescape(root .. "/project/subdir"))
+config.setup()
+local task
+package.loaded.overseer = {
+  new_task = function(opts)
+    return { start = function() task = opts end }
+  end,
+}
+require("huginn.overseer").run_default()
+assert_equal(task.cwd, root .. "/project", "profiles run from the project root")
+assert_equal(table.concat(task.cmd, " "), "poetry run pytest tests/local", "local profile replaces list")
 
 local defaults = vim.deepcopy(config.defaults)
 assert_equal(defaults.python.package_manager, "poetry", "default YAML contract package manager")
