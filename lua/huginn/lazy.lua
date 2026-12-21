@@ -10,7 +10,27 @@ local neotest_dependencies = {
 vim.list_extend(neotest_dependencies, framework.neotest_plugins())
 vim.list_extend(neotest_dependencies, framework.neotest_debug_plugins())
 
+local function project_search(picker)
+  return function()
+    local root = vim.fs.root(0, { ".sdet.yaml", "pyproject.toml", ".git" })
+      or cfg._project_root
+      or vim.fn.getcwd()
+    require("telescope.builtin")[picker]({ cwd = root })
+  end
+end
+
 return {
+  {
+    "nvim-telescope/telescope.nvim",
+    tag = "0.1.8",
+    dependencies = { "nvim-lua/plenary.nvim" },
+    cmd = "Telescope",
+    keys = {
+      { "<leader>ff", project_search("find_files"), desc = "Find project files" },
+      { "<leader>fg", project_search("live_grep"), desc = "Search project text" },
+    },
+    opts = {},
+  },
   {
     "stevearc/overseer.nvim",
     lazy = false,

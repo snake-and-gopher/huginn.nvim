@@ -91,6 +91,17 @@ The schema is available at `config/schema.json` and is associated with `.sdet.ya
 
 Configuration files are validated before they are merged. Unknown keys and invalid value types are rejected with an error notification; Huginn skips the invalid layer. An explicit AI opt-out or unsupported selected provider type still disables AI.
 
+## Project search
+
+Huginn loads Telescope when you first use a search shortcut or run `:Telescope`.
+
+| Shortcut | Action |
+| --- | --- |
+| `<leader>ff` | Find files by name |
+| `<leader>fg` | Search text inside files |
+
+The shortcuts search from the project root, even when the current file is in a subdirectory. Install [ripgrep](https://github.com/BurntSushi/ripgrep) and make sure `rg` is on your `PATH` to use text search.
+
 ## Testing
 
 Pytest execution is configurable and is built from three independent pieces:
